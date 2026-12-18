@@ -1,8 +1,11 @@
 {
-    "name": "feature-flags-platform",
-    "private": true,
-    "scripts": {
-      "build": "pnpm -r build",
-      "test": "pnpm -r test"
-    }
+  "name": "feature-flags-platform",
+  "private": true,
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2"
   }
+}
