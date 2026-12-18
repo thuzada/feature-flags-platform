@@ -1,0 +1,8 @@
+{
+    "name": "feature-flags-platform",
+    "private": true,
+    "scripts": {
+      "build": "pnpm -r build",
+      "test": "pnpm -r test"
+    }
+  }
