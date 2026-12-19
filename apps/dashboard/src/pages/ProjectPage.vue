@@ -4,17 +4,19 @@ import {
   ApiError,
   getProject,
   listFlags,
+  updateFlagState,
   type Flag,
   type FlagState,
   type ProjectDetail,
 } from "../api";
-
 const props = defineProps<{ projectKey: string }>();
 
 const project = ref<ProjectDetail | null>(null);
 const flags = ref<Flag[]>([]);
 const loading = ref(true);
 const loadError = ref("");
+const pending = ref(new Set<string>());
+const actionError = ref("");
 
 async function load() {
   loading.value = true;
@@ -49,6 +51,28 @@ function describe(state: FlagState | undefined): string {
     : `Ligada · ${state.rolloutPercentage}%`;
 }
 
+async function toggle(flag: Flag, envKey: string) {
+  const state = stateFor(flag, envKey);
+  const id = `${flag.key}:${envKey}`;
+  if (state === undefined || pending.value.has(id)) return;
+
+  const previous = state.enabled;
+  state.enabled = !previous;
+  pending.value.add(id);
+  actionError.value = "";
+
+  try {
+    await updateFlagState(props.projectKey, flag.key, envKey, {
+      enabled: state.enabled,
+    });
+  } catch {
+    state.enabled = previous;
+    actionError.value = `Não foi possível alterar "${flag.name}" em ${envKey}.`;
+  } finally {
+    pending.value.delete(id);
+  }
+}
+
 watch(() => props.projectKey, load, { immediate: true });
 </script>
 
@@ -62,13 +86,16 @@ watch(() => props.projectKey, load, { immediate: true });
       <h2>
         {{ project.name }} <code>{{ project.key }}</code>
       </h2>
+      <p v-if="actionError" class="error">{{ actionError }}</p>
 
       <p v-if="flags.length === 0">Este projeto ainda não tem flags.</p>
       <table v-else class="flags">
         <thead>
           <tr>
             <th>Flag</th>
-            <th v-for="env in project.environments" :key="env.id">{{ env.name }}</th>
+            <th v-for="env in project.environments" :key="env.id">
+              {{ env.name }}
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -78,9 +105,23 @@ watch(() => props.projectKey, load, { immediate: true });
               <code>{{ flag.key }}</code>
             </td>
             <td v-for="env in project.environments" :key="env.id">
-              <span class="pill" :class="stateFor(flag, env.key)?.enabled ? 'on' : 'off'">
+              <button
+                type="button"
+                class="pill"
+                :class="stateFor(flag, env.key)?.enabled ? 'on' : 'off'"
+                :disabled="
+                  stateFor(flag, env.key) === undefined ||
+                  pending.has(`${flag.key}:${env.key}`)
+                "
+                :title="
+                  stateFor(flag, env.key)?.enabled
+                    ? 'Clique para desligar'
+                    : 'Clique para ligar'
+                "
+                @click="toggle(flag, env.key)"
+              >
                 {{ describe(stateFor(flag, env.key)) }}
-              </span>
+              </button>
             </td>
           </tr>
         </tbody>
@@ -154,5 +195,21 @@ td code {
 .pill.off {
   background: #eef0f4;
   color: #6b7385;
+}
+
+button.pill {
+  border: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+button.pill:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+button.pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 </style>

@@ -82,3 +82,16 @@ export async function createProject(input: {
 }): Promise<void> {
   await request("POST", "/projects", input);
 }
+
+export async function updateFlagState(
+    projectKey: string,
+    flagKey: string,
+    envKey: string,
+    changes: { enabled?: boolean; rolloutPercentage?: number | null },
+  ): Promise<void> {
+    const path =
+      `/projects/${encodeURIComponent(projectKey)}` +
+      `/flags/${encodeURIComponent(flagKey)}` +
+      `/environments/${encodeURIComponent(envKey)}`;
+    await request("PATCH", path, changes);
+  }
