@@ -14,18 +14,26 @@ const events = redisUrl
   ? await createRedisEvents(redisUrl, {
       onError: (error) => console.error("[redis]", error),
     }).catch((error) => {
-      throw new Error(`não consegui conectar no Redis em ${redisUrl}. Ele está rodando?`, {
+      // Sem a URL na mensagem: em produção ela pode ter senha.
+      throw new Error("não consegui conectar no Redis (REDIS_URL). Ele está rodando?", {
         cause: error,
       });
     })
   : createMemoryEvents();
 
 const prisma = createPrisma(databaseUrl);
+const production = process.env.NODE_ENV === "production";
 const app = buildApp({
   prisma,
   events,
   logger: true,
-  secureCookies: process.env.NODE_ENV === "production",
+  // A API fica sempre em /api, igual no desenvolvimento e em produção.
+  prefix: "/api",
+  // No Docker o build do painel vem junto e a API serve os dois.
+  dashboardDir: process.env.DASHBOARD_DIR,
+  secureCookies: production,
+  // Em produção há um proxy na frente (o do Render), que manda o IP real.
+  trustProxy: production,
 });
 const port = Number(process.env.PORT ?? 3000);
 

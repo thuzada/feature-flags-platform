@@ -55,3 +55,11 @@ jobs:
       - run: pnpm typecheck
 
       - run: pnpm test
+
+  # Garante que a imagem de produção (a mesma que o Render usa) continua montando.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - run: docker build -t feature-flags .

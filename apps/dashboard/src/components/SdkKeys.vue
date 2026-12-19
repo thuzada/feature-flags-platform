@@ -4,6 +4,9 @@ import type { Environment } from "../api";
 
 defineProps<{ environments: Environment[] }>();
 
+// Endereço que o SDK deve usar: a API responde em /api neste mesmo site.
+const baseUrl = `${window.location.origin}/api`;
+
 const copied = ref<string | null>(null);
 const copyError = ref("");
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,6 +44,19 @@ onBeforeUnmount(() => clearTimeout(timer));
       </li>
     </ul>
     <p v-if="copyError" class="error">{{ copyError }}</p>
+
+    <pre class="snippet"><code>import { FlagsClient } from "@ffp/sdk";
+
+const flags = new FlagsClient({
+  sdkKey: "CHAVE_DO_AMBIENTE",
+  baseUrl: "{{ baseUrl }}",
+  streaming: true,
+});
+await flags.start();
+
+if (flags.isEnabled("minha-flag", false, { userId: usuario.id })) {
+  // ...
+}</code></pre>
   </section>
 </template>
 
@@ -108,6 +124,17 @@ button {
 
 button:hover {
   background: #f3f5ff;
+}
+
+.snippet {
+  margin: 12px 0 0;
+  padding: 14px 16px;
+  background: #1f2533;
+  color: #e3e6ec;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-x: auto;
 }
 
 .error {

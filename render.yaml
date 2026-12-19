@@ -1,0 +1,32 @@
+# Blueprint do Render: cria a aplicação e o Redis de uma vez.
+# O Postgres fica no Neon (o gratuito do Render vence em 30 dias).
+# Passo a passo em docs/deploy.md.
+
+services:
+  - type: web
+    name: feature-flags
+    runtime: docker
+    plan: free
+    # Ohio, perto do Postgres do Neon em us-east-2 (AWS Ohio).
+    region: ohio
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DATABASE_URL
+        # Pedida na criação: a connection string do Neon.
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: feature-flags-redis
+          property: connectionString
+
+  - type: keyvalue
+    name: feature-flags-redis
+    plan: free
+    region: ohio
+    # Lista vazia: só serviços do próprio Render acessam (nada pela internet).
+    ipAllowList: []
+    # Os avisos de mudança usam Pub/Sub, que não guarda dados; esta política
+    # só evita que o Redis descarte chaves se um dia guardarmos alguma.
+    maxmemoryPolicy: noeviction

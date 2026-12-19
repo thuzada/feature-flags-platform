@@ -8,10 +8,8 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/api": {
-        target: api,
-        rewrite: (path) => path.replace(/^\/api/, ""),
-      },
+      // A API já responde em /api, então o caminho passa sem mudança.
+      "/api": api,
     },
   },
 });
