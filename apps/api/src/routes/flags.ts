@@ -1,6 +1,7 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyBaseLogger, FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Db } from "../db";
+import type { FlagEvents } from "../events";
 
 const createFlagBody = z.object({
   key: z
@@ -25,7 +26,17 @@ const updateStateBody = z
 type ProjectParams = { projectKey: string };
 type StateParams = { projectKey: string; flagKey: string; envKey: string };
 
-export function registerFlagRoutes(app: FastifyInstance, prisma: Db) {
+export function registerFlagRoutes(app: FastifyInstance, prisma: Db, events: FlagEvents) {
+  // A mudança já está salva no banco quando o aviso sai. Se o aviso falhar,
+  // só registramos no log: o polling do SDK pega a mudança mesmo assim.
+  async function notify(log: FastifyBaseLogger, environmentIds: string[]) {
+    try {
+      await Promise.all(environmentIds.map((id) => events.publish(id)));
+    } catch (error) {
+      log.error(error, "falha ao avisar mudança de flags");
+    }
+  }
+
   app.post<{ Params: ProjectParams }>("/projects/:projectKey/flags", async (request, reply) => {
     const body = createFlagBody.parse(request.body);
 
@@ -50,6 +61,7 @@ export function registerFlagRoutes(app: FastifyInstance, prisma: Db) {
       include: { states: { include: { environment: { select: { key: true } } } } },
     });
 
+    await notify(request.log, project.environments.map((env) => env.id));
     return reply.status(201).send(flag);
   });
 
@@ -84,7 +96,7 @@ export function registerFlagRoutes(app: FastifyInstance, prisma: Db) {
         return reply.status(404).send({ error: "not_found" });
       }
 
-      return prisma.flagState.update({
+      const updated = await prisma.flagState.update({
         where: {
           flagId_environmentId: { flagId: state.flagId, environmentId: state.environmentId },
         },
@@ -93,6 +105,9 @@ export function registerFlagRoutes(app: FastifyInstance, prisma: Db) {
           rolloutPercentage: body.rolloutPercentage,
         },
       });
+
+      await notify(request.log, [state.environmentId]);
+      return updated;
     },
   );
 }

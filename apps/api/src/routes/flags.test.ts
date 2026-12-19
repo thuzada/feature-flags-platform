@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
+import { createMemoryEvents } from "../events";
 import { prisma, resetDb } from "../../test/helpers";
 
-const app = buildApp({ prisma });
+const events = createMemoryEvents();
+const app = buildApp({ prisma, events });
 
 type State = {
   enabled: boolean;
@@ -135,5 +137,40 @@ describe("PATCH /projects/:projectKey/flags/:flagKey/environments/:envKey", () =
   it("retorna 404 para ambiente inexistente", async () => {
     const res = await updateState("staging", { enabled: true });
     expect(res.statusCode).toBe(404);
+  });
+});
+describe("avisos de mudança", () => {
+  it("avisa só o ambiente alterado pelo PATCH", async () => {
+    await createFlag(novoPagamento);
+    const avisados: string[] = [];
+    const cancelar = events.subscribe((id) => avisados.push(id));
+
+    await updateState("production", { enabled: true });
+    cancelar();
+
+    const production = await prisma.environment.findFirstOrThrow({
+      where: { key: "production", project: { key: "delivery" } },
+    });
+    expect(avisados).toEqual([production.id]);
+  });
+
+  it("avisa todos os ambientes quando uma flag é criada", async () => {
+    const avisados: string[] = [];
+    const cancelar = events.subscribe((id) => avisados.push(id));
+
+    await createFlag(novoPagamento);
+    cancelar();
+
+    expect(avisados).toHaveLength(2);
+  });
+
+  it("não avisa quando o PATCH falha", async () => {
+    const avisados: string[] = [];
+    const cancelar = events.subscribe((id) => avisados.push(id));
+
+    await updateState("production", { enabled: true });
+    cancelar();
+
+    expect(avisados).toEqual([]);
   });
 });
