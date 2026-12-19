@@ -3,15 +3,21 @@ import { ZodError } from "zod";
 import type { Db } from "./db";
 import { Prisma } from "./generated/prisma/client";
 import { registerProjectRoutes } from "./routes/projects";
+import { registerFlagRoutes } from "./routes/flags";
 
 export function buildApp(options: { prisma: Db; logger?: boolean }) {
   const app = Fastify({ logger: options.logger ?? false });
 
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof ZodError) {
-      return reply.status(400).send({ error: "validation", issues: error.issues });
+      return reply
+        .status(400)
+        .send({ error: "validation", issues: error.issues });
     }
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
       return reply.status(409).send({ error: "conflict" });
     }
     request.log.error(error);
@@ -23,6 +29,7 @@ export function buildApp(options: { prisma: Db; logger?: boolean }) {
   });
 
   registerProjectRoutes(app, options.prisma);
+  registerFlagRoutes(app, options.prisma);
 
   return app;
 }
