@@ -1,11 +1,12 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
-import { prisma, resetDb } from "../../test/helpers";
+import { prisma, resetDb, signUpAdmin } from "../../test/helpers";
 import { closeStreams, openStream as openSse } from "../../test/sse";
 
 // O stream precisa de uma conexão HTTP de verdade (o app.inject espera a resposta
 // terminar, e o stream nunca termina). Por isso aqui a API sobe numa porta livre.
-const app = buildApp({ prisma });
+const app = buildApp({ prisma, authRateLimit: 1_000 });
+let api: Awaited<ReturnType<typeof signUpAdmin>>;
 let baseUrl = "";
 let sdkKeys: Record<string, string> = {};
 
@@ -19,18 +20,19 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await resetDb();
-  await app.inject({
+  api = await signUpAdmin(app);
+  await api({
     method: "POST",
     url: "/projects",
     payload: { key: "delivery", name: "Delivery" },
   });
-  await app.inject({
+  await api({
     method: "POST",
     url: "/projects/delivery/flags",
     payload: { key: "novo-pagamento", name: "Novo pagamento" },
   });
 
-  const project = (await app.inject({ method: "GET", url: "/projects/delivery" })).json();
+  const project = (await api({ method: "GET", url: "/projects/delivery" })).json();
   sdkKeys = {};
   for (const env of project.environments) {
     sdkKeys[env.key] = env.sdkKey;
@@ -44,7 +46,7 @@ function openStream(authorization?: string) {
 }
 
 function updateState(envKey: string, body: object) {
-  return app.inject({
+  return api({
     method: "PATCH",
     url: `/projects/delivery/flags/novo-pagamento/environments/${envKey}`,
     payload: body,

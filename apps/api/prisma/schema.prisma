@@ -52,3 +52,34 @@ model FlagState {
 
   @@id([flagId, environmentId])
 }
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  sessions     Session[]
+  invites      Invite[]
+}
+
+// O id é o SHA-256 do token guardado no cookie: quem vê o banco não consegue
+// se passar por ninguém, porque o token em si nunca é salvo.
+model Session {
+  id        String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Mesmo esquema da sessão: o id é o SHA-256 do token do link de convite.
+model Invite {
+  id          String    @id
+  createdById String
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  createdAt   DateTime  @default(now())
+}

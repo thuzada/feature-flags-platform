@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import { useRouter } from "vue-router";
+import { logout } from "./api";
+import { session, signedOut } from "./session";
+
+const router = useRouter();
 
 const status = ref<"carregando" | "online" | "offline">("carregando");
 
@@ -11,12 +16,33 @@ onMounted(async () => {
     status.value = "offline";
   }
 });
+
+async function signOut() {
+  try {
+    await logout();
+  } finally {
+    signedOut();
+    await router.replace({ name: "login" });
+  }
+}
 </script>
 
 <template>
   <header class="topbar">
-    <h1><RouterLink to="/">Feature Flags</RouterLink></h1>
-    <span class="status" :class="status">API {{ status }}</span>
+    <div class="brand">
+      <h1><RouterLink to="/">Feature Flags</RouterLink></h1>
+      <nav v-if="session.user">
+        <RouterLink to="/">Projetos</RouterLink>
+        <RouterLink to="/equipe">Equipe</RouterLink>
+      </nav>
+    </div>
+    <div class="right">
+      <span class="status" :class="status">API {{ status }}</span>
+      <template v-if="session.user">
+        <span class="user">{{ session.user.name }}</span>
+        <button type="button" class="sign-out" @click="signOut">Sair</button>
+      </template>
+    </div>
   </header>
 
   <main>
@@ -45,6 +71,49 @@ onMounted(async () => {
   color: inherit;
   text-decoration: none;
 }
+
+.brand,
+.right {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.right {
+  gap: 12px;
+}
+
+nav {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+}
+
+nav a {
+  color: #6b7385;
+  text-decoration: none;
+}
+
+nav a.router-link-exact-active {
+  color: #1f2533;
+  font-weight: 600;
+}
+
+.user {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sign-out {
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 10px;
+  border: 1px solid #d5d9e0;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+}
+
 .status {
   font-size: 13px;
   padding: 4px 10px;

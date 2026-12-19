@@ -1,0 +1,71 @@
+/* Estilo compartilhado das telas de entrada (login, primeiro acesso, convite). */
+
+.auth-card {
+  max-width: 380px;
+  margin: 48px auto;
+  padding: 28px;
+  border: 1px solid #e3e6ec;
+  border-radius: 12px;
+  font-family: system-ui, sans-serif;
+}
+
+.auth-card h2 {
+  margin: 0 0 6px;
+  font-size: 20px;
+}
+
+.auth-card .lead {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: #6b7385;
+}
+
+.auth-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.auth-card input {
+  font: inherit;
+  font-weight: normal;
+  padding: 9px 12px;
+  border: 1px solid #d5d9e0;
+  border-radius: 8px;
+}
+
+.auth-card .hint {
+  font-size: 12px;
+  font-weight: normal;
+  color: #6b7385;
+}
+
+.primary-button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #3b5bdb;
+  color: white;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.form-error {
+  margin: 0;
+  color: #d1453b;
+  font-size: 14px;
+}

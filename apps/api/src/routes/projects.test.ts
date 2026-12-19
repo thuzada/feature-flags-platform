@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
-import { prisma, resetDb } from "../../test/helpers";
+import { prisma, resetDb, signUpAdmin } from "../../test/helpers";
 
-const app = buildApp({ prisma });
+const app = buildApp({ prisma, authRateLimit: 1_000 });
+let api: Awaited<ReturnType<typeof signUpAdmin>>;
 
 beforeEach(async () => {
   await resetDb();
+  api = await signUpAdmin(app);
 });
 
 function createProject(body: object) {
-  return app.inject({ method: "POST", url: "/projects", payload: body });
+  return api({ method: "POST", url: "/projects", payload: body });
 }
 
 describe("POST /projects", () => {
@@ -37,7 +39,7 @@ describe("GET /projects/:key", () => {
   it("retorna o projeto com os ambientes", async () => {
     await createProject({ key: "app-delivery", name: "App Delivery" });
 
-    const res = await app.inject({ method: "GET", url: "/projects/app-delivery" });
+    const res = await api({ method: "GET", url: "/projects/app-delivery" });
 
     expect(res.statusCode).toBe(200);
     expect(res.json().name).toBe("App Delivery");
@@ -45,14 +47,14 @@ describe("GET /projects/:key", () => {
   });
 
   it("retorna 404 quando o projeto não existe", async () => {
-    const res = await app.inject({ method: "GET", url: "/projects/nao-existe" });
+    const res = await api({ method: "GET", url: "/projects/nao-existe" });
     expect(res.statusCode).toBe(404);
   });
 });
 
 describe("GET /projects", () => {
   it("retorna lista vazia quando não há projetos", async () => {
-    const res = await app.inject({ method: "GET", url: "/projects" });
+    const res = await api({ method: "GET", url: "/projects" });
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual([]);
@@ -61,13 +63,13 @@ describe("GET /projects", () => {
   it("lista os projetos em ordem de criação, com a contagem de flags", async () => {
     await createProject({ key: "app-a", name: "App A" });
     await createProject({ key: "app-b", name: "App B" });
-    await app.inject({
+    await api({
       method: "POST",
       url: "/projects/app-b/flags",
       payload: { key: "novo-checkout", name: "Novo checkout" },
     });
 
-    const res = await app.inject({ method: "GET", url: "/projects" });
+    const res = await api({ method: "GET", url: "/projects" });
     const projects = res.json();
 
     expect(projects.map((p: { key: string }) => p.key)).toEqual(["app-a", "app-b"]);

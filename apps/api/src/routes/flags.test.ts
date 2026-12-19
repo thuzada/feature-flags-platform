@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
 import { createMemoryEvents } from "../events";
-import { prisma, resetDb } from "../../test/helpers";
+import { prisma, resetDb, signUpAdmin } from "../../test/helpers";
 
 const events = createMemoryEvents();
-const app = buildApp({ prisma, events });
+const app = buildApp({ prisma, authRateLimit: 1_000, events });
+let api: Awaited<ReturnType<typeof signUpAdmin>>;
 
 type State = {
   enabled: boolean;
@@ -14,7 +15,8 @@ type State = {
 
 beforeEach(async () => {
   await resetDb();
-  await app.inject({
+  api = await signUpAdmin(app);
+  await api({
     method: "POST",
     url: "/projects",
     payload: { key: "delivery", name: "Delivery" },
@@ -22,15 +24,15 @@ beforeEach(async () => {
 });
 
 function createFlag(body: object, projectKey = "delivery") {
-  return app.inject({ method: "POST", url: `/projects/${projectKey}/flags`, payload: body });
+  return api({ method: "POST", url: `/projects/${projectKey}/flags`, payload: body });
 }
 
 function listFlags(projectKey = "delivery") {
-  return app.inject({ method: "GET", url: `/projects/${projectKey}/flags` });
+  return api({ method: "GET", url: `/projects/${projectKey}/flags` });
 }
 
 function updateState(envKey: string, body: object) {
-  return app.inject({
+  return api({
     method: "PATCH",
     url: `/projects/delivery/flags/novo-pagamento/environments/${envKey}`,
     payload: body,
@@ -66,7 +68,7 @@ describe("POST /projects/:projectKey/flags", () => {
   });
 
   it("permite a mesma chave em projetos diferentes", async () => {
-    await app.inject({
+    await api({
       method: "POST",
       url: "/projects",
       payload: { key: "outro", name: "Outro" },

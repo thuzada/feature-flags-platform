@@ -1,32 +1,34 @@
 import { isEnabled } from "@ffp/core";
 import { beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../app";
-import { prisma, resetDb } from "../../test/helpers";
+import { prisma, resetDb, signUpAdmin } from "../../test/helpers";
 
-const app = buildApp({ prisma });
+const app = buildApp({ prisma, authRateLimit: 1_000 });
+let api: Awaited<ReturnType<typeof signUpAdmin>>;
 
 let sdkKeys: Record<string, string>;
 
 beforeEach(async () => {
   await resetDb();
+  api = await signUpAdmin(app);
 
-  await app.inject({
+  await api({
     method: "POST",
     url: "/projects",
     payload: { key: "delivery", name: "Delivery" },
   });
-  await app.inject({
+  await api({
     method: "POST",
     url: "/projects/delivery/flags",
     payload: { key: "novo-pagamento", name: "Novo pagamento" },
   });
-  await app.inject({
+  await api({
     method: "PATCH",
     url: "/projects/delivery/flags/novo-pagamento/environments/production",
     payload: { enabled: true, rolloutPercentage: 25 },
   });
 
-  const project = (await app.inject({ method: "GET", url: "/projects/delivery" })).json();
+  const project = (await api({ method: "GET", url: "/projects/delivery" })).json();
   sdkKeys = {};
   for (const env of project.environments) {
     sdkKeys[env.key] = env.sdkKey;
@@ -78,7 +80,7 @@ describe("GET /sdk/flags", () => {
   });
 
   it("a resposta funciona direto no isEnabled do core", async () => {
-    await app.inject({
+    await api({
       method: "PATCH",
       url: "/projects/delivery/flags/novo-pagamento/environments/production",
       payload: { rolloutPercentage: null },

@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { createRedisEvents, type FlagEvents } from "./events";
-import { prisma, resetDb } from "../test/helpers";
+import { prisma, resetDb, signUpAdmin } from "../test/helpers";
 import { closeStreams, openStream } from "../test/sse";
 
 const redisUrl = process.env.REDIS_URL;
@@ -65,22 +65,23 @@ describe("createRedisEvents", () => {
 describe("duas instâncias da API ligadas pelo Redis", () => {
   it("um PATCH na instância A chega ao stream aberto na instância B", async () => {
     await resetDb();
-    const apiA = buildApp({ prisma, events: await newBus() });
-    const apiB = buildApp({ prisma, events: await newBus() });
+    const apiA = buildApp({ prisma, authRateLimit: 1_000, events: await newBus() });
+    const apiB = buildApp({ prisma, authRateLimit: 1_000, events: await newBus() });
     apps.push(apiA, apiB);
     const baseUrlB = await apiB.listen({ port: 0, host: "127.0.0.1" });
+    const adminA = await signUpAdmin(apiA);
 
-    await apiA.inject({
+    await adminA({
       method: "POST",
       url: "/projects",
       payload: { key: "delivery", name: "Delivery" },
     });
-    await apiA.inject({
+    await adminA({
       method: "POST",
       url: "/projects/delivery/flags",
       payload: { key: "novo-pagamento", name: "Novo pagamento" },
     });
-    const project = (await apiA.inject({ method: "GET", url: "/projects/delivery" })).json();
+    const project = (await adminA({ method: "GET", url: "/projects/delivery" })).json();
     const production = project.environments.find(
       (env: { key: string }) => env.key === "production",
     );
@@ -88,7 +89,7 @@ describe("duas instâncias da API ligadas pelo Redis", () => {
     const stream = await openStream(baseUrlB, `Bearer ${production.sdkKey}`);
     await stream.nextEvent();
 
-    await apiA.inject({
+    await adminA({
       method: "PATCH",
       url: "/projects/delivery/flags/novo-pagamento/environments/production",
       payload: { enabled: true },

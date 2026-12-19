@@ -21,7 +21,12 @@ const events = redisUrl
   : createMemoryEvents();
 
 const prisma = createPrisma(databaseUrl);
-const app = buildApp({ prisma, events, logger: true });
+const app = buildApp({
+  prisma,
+  events,
+  logger: true,
+  secureCookies: process.env.NODE_ENV === "production",
+});
 const port = Number(process.env.PORT ?? 3000);
 
 if (!redisUrl) {
