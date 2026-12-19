@@ -33,7 +33,7 @@ export function buildApp(options: { prisma: Db; events?: FlagEvents; logger?: bo
 
   registerProjectRoutes(app, options.prisma);
   registerFlagRoutes(app, options.prisma, events);
-  registerSdkRoutes(app, options.prisma);
+  registerSdkRoutes(app, options.prisma, events);
 
   return app;
 }
