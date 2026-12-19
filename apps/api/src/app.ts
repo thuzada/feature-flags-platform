@@ -1,15 +1,28 @@
 import Fastify from "fastify";
+import { ZodError } from "zod";
+import type { Db } from "./db";
+import { Prisma } from "./generated/prisma/client";
+import { registerProjectRoutes } from "./routes/projects";
 
-export function buildApp(
-  options: {
-    logger?: boolean;
-  } = {},
-) {
+export function buildApp(options: { prisma: Db; logger?: boolean }) {
   const app = Fastify({ logger: options.logger ?? false });
 
-  app.get("/health", async ()=>{
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) {
+      return reply.status(400).send({ error: "validation", issues: error.issues });
+    }
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return reply.status(409).send({ error: "conflict" });
+    }
+    request.log.error(error);
+    return reply.status(500).send({ error: "internal" });
+  });
+
+  app.get("/health", async () => {
     return { status: "ok" };
   });
-  
-  return app 
+
+  registerProjectRoutes(app, options.prisma);
+
+  return app;
 }

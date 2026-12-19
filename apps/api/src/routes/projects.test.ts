@@ -1,0 +1,51 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { buildApp } from "../app";
+import { prisma, resetDb } from "../../test/helpers";
+
+const app = buildApp({ prisma });
+
+beforeEach(async () => {
+  await resetDb();
+});
+
+function createProject(body: object) {
+  return app.inject({ method: "POST", url: "/projects", payload: body });
+}
+
+describe("POST /projects", () => {
+  it("cria o projeto com os ambientes development e production", async () => {
+    const res = await createProject({ key: "app-delivery", name: "App Delivery" });
+
+    expect(res.statusCode).toBe(201);
+    const keys = res.json().environments.map((e: { key: string }) => e.key).sort();
+    expect(keys).toEqual(["development", "production"]);
+  });
+
+  it("recusa chave com caracteres inválidos", async () => {
+    const res = await createProject({ key: "App Delivery!", name: "App" });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it("recusa chave repetida com 409", async () => {
+    await createProject({ key: "app-delivery", name: "App Delivery" });
+    const res = await createProject({ key: "app-delivery", name: "Outro" });
+    expect(res.statusCode).toBe(409);
+  });
+});
+
+describe("GET /projects/:key", () => {
+  it("retorna o projeto com os ambientes", async () => {
+    await createProject({ key: "app-delivery", name: "App Delivery" });
+
+    const res = await app.inject({ method: "GET", url: "/projects/app-delivery" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().name).toBe("App Delivery");
+    expect(res.json().environments).toHaveLength(2);
+  });
+
+  it("retorna 404 quando o projeto não existe", async () => {
+    const res = await app.inject({ method: "GET", url: "/projects/nao-existe" });
+    expect(res.statusCode).toBe(404);
+  });
+});
