@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import ProjectsPage from "./pages/ProjectsPage.vue";
 
 const status = ref<"carregando" | "online" | "offline">("carregando");
 
@@ -16,13 +15,13 @@ onMounted(async () => {
 
 <template>
   <header class="topbar">
-    <h1>Feature Flags</h1>
+    <h1><RouterLink to="/">Feature Flags</RouterLink></h1>
     <span class="status" :class="status">API {{ status }}</span>
   </header>
 
   <main>
     <p v-if="status === 'carregando'">Conectando à API...</p>
-    <ProjectsPage v-else-if="status === 'online'" />
+    <RouterView v-else-if="status === 'online'" />
     <p v-else>Não consegui falar com a API. Ela está rodando em localhost:3000?</p>
   </main>
 </template>
@@ -42,6 +41,10 @@ onMounted(async () => {
   font-size: 20px;
 }
 
+.topbar h1 a {
+  color: inherit;
+  text-decoration: none;
+}
 .status {
   font-size: 13px;
   padding: 4px 10px;

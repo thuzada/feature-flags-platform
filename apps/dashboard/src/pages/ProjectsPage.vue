@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
-import { ApiError, createProject, listProjects, type ProjectSummary } from "../api";
+import {
+  ApiError,
+  createProject,
+  listProjects,
+  type ProjectSummary,
+} from "../api";
 
 const projects = ref<ProjectSummary[]>([]);
 const loading = ref(true);
@@ -27,7 +32,10 @@ async function submit() {
   formError.value = "";
   saving.value = true;
   try {
-    await createProject({ key: newKey.value.trim(), name: newName.value.trim() });
+    await createProject({
+      key: newKey.value.trim(),
+      name: newName.value.trim(),
+    });
     newName.value = "";
     newKey.value = "";
     await load();
@@ -56,19 +64,39 @@ onMounted(load);
     <h2>Projetos</h2>
 
     <form class="new-project" @submit.prevent="submit">
-      <input v-model="newName" placeholder="Nome (ex.: App Delivery)" required />
-      <input v-model="newKey" placeholder="Chave (ex.: app-delivery)" required />
-      <button :disabled="saving">{{ saving ? "Criando..." : "Criar projeto" }}</button>
+      <input
+        v-model="newName"
+        placeholder="Nome (ex.: App Delivery)"
+        required
+      />
+      <input
+        v-model="newKey"
+        placeholder="Chave (ex.: app-delivery)"
+        required
+      />
+      <button :disabled="saving">
+        {{ saving ? "Criando..." : "Criar projeto" }}
+      </button>
     </form>
     <p v-if="formError" class="error">{{ formError }}</p>
 
     <p v-if="loading">Carregando...</p>
     <p v-else-if="loadError" class="error">{{ loadError }}</p>
-    <p v-else-if="projects.length === 0">Nenhum projeto ainda. Crie o primeiro acima.</p>    <ul v-else class="projects">
+    <p v-else-if="projects.length === 0">
+      Nenhum projeto ainda. Crie o primeiro acima.
+    </p>
+    <ul v-else class="projects">
       <li v-for="project in projects" :key="project.id">
-        <strong>{{ project.name }}</strong>
+        <RouterLink
+          :to="{ name: 'project', params: { projectKey: project.key } }"
+        >
+          <strong>{{ project.name }}</strong>
+        </RouterLink>
         <code>{{ project.key }}</code>
-        <span class="count">{{ project._count.flags }} {{ project._count.flags === 1 ? "flag" : "flags" }}</span>
+        <span class="count"
+          >{{ project._count.flags }}
+          {{ project._count.flags === 1 ? "flag" : "flags" }}</span
+        >
       </li>
     </ul>
   </section>
@@ -145,4 +173,3 @@ h2 {
   color: #6b7385;
 }
 </style>
-
