@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
+import ProjectsPage from "./pages/ProjectsPage.vue";
 
 const status = ref<"carregando" | "online" | "offline">("carregando");
 
@@ -21,7 +22,7 @@ onMounted(async () => {
 
   <main>
     <p v-if="status === 'carregando'">Conectando à API...</p>
-    <p v-else-if="status === 'online'">Tudo certo! O painel vai aparecer aqui.</p>
+    <ProjectsPage v-else-if="status === 'online'" />
     <p v-else>Não consegui falar com a API. Ela está rodando em localhost:3000?</p>
   </main>
 </template>

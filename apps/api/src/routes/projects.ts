@@ -32,16 +32,26 @@ export function registerProjectRoutes(app: FastifyInstance, prisma: Db) {
     return reply.status(201).send(project);
   });
 
-  app.get<{ Params: { key: string } }>("/projects/:key", async (request, reply) => {
-    const project = await prisma.project.findUnique({
-      where: { key: request.params.key },
-      include: { environments: true },
+  app.get<{ Params: { key: string } }>(
+    "/projects/:key",
+    async (request, reply) => {
+      const project = await prisma.project.findUnique({
+        where: { key: request.params.key },
+        include: { environments: true },
+      });
+
+      if (project === null) {
+        return reply.status(404).send({ error: "not_found" });
+      }
+
+      return project;
+    },
+  );
+
+  app.get("/projects", async () => {
+    return prisma.project.findMany({
+      orderBy: [{ createdAt: "asc" }, { key: "asc" }],
+      include: { _count: { select: { flags: true } } },
     });
-
-    if (project === null) {
-      return reply.status(404).send({ error: "not_found" });
-    }
-
-    return project;
   });
 }

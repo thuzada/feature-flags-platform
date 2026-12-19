@@ -49,3 +49,29 @@ describe("GET /projects/:key", () => {
     expect(res.statusCode).toBe(404);
   });
 });
+
+describe("GET /projects", () => {
+  it("retorna lista vazia quando não há projetos", async () => {
+    const res = await app.inject({ method: "GET", url: "/projects" });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual([]);
+  });
+
+  it("lista os projetos em ordem de criação, com a contagem de flags", async () => {
+    await createProject({ key: "app-a", name: "App A" });
+    await createProject({ key: "app-b", name: "App B" });
+    await app.inject({
+      method: "POST",
+      url: "/projects/app-b/flags",
+      payload: { key: "novo-checkout", name: "Novo checkout" },
+    });
+
+    const res = await app.inject({ method: "GET", url: "/projects" });
+    const projects = res.json();
+
+    expect(projects.map((p: { key: string }) => p.key)).toEqual(["app-a", "app-b"]);
+    expect(projects[0]._count.flags).toBe(0);
+    expect(projects[1]._count.flags).toBe(1);
+  });
+});
