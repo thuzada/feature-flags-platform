@@ -4,6 +4,8 @@ Plataforma open source de **feature flags** e **configuração remota**: ligue e
 
 > 🚧 Em desenvolvimento ativo. Veja o [roadmap](#roadmap).
 
+[![CI](https://github.com/thuzada/feature-flags-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/thuzada/feature-flags-platform/actions/workflows/ci.yml)
+
 ## Por que
 
 Lançar uma funcionalidade nova para todos de uma vez é arriscado. Com feature flags você:
