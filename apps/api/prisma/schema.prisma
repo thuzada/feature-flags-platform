@@ -20,6 +20,7 @@ model Environment {
   id         String      @id @default(uuid())
   key        String
   name       String
+  sdkKey     String      @unique @default(dbgenerated("'ffp_sdk_' || replace(gen_random_uuid()::text, '-', '')"))
   projectId  String
   project    Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
   flagStates FlagState[]
