@@ -6,6 +6,7 @@ import {
   listProjects,
   type ProjectSummary,
 } from "../api";
+import { slugify } from "../slug";
 
 const projects = ref<ProjectSummary[]>([]);
 const loading = ref(true);
@@ -13,8 +14,19 @@ const loadError = ref("");
 
 const newName = ref("");
 const newKey = ref("");
+const keyEdited = ref(false);
 const saving = ref(false);
 const formError = ref("");
+
+function onNameInput() {
+  if (!keyEdited.value) {
+    newKey.value = slugify(newName.value, 50);
+  }
+}
+
+function onKeyInput() {
+  keyEdited.value = newKey.value !== "";
+}
 
 async function load() {
   loading.value = true;
@@ -38,6 +50,7 @@ async function submit() {
     });
     newName.value = "";
     newKey.value = "";
+    keyEdited.value = false;
     await load();
   } catch (error) {
     formError.value = errorMessage(error);
@@ -67,12 +80,16 @@ onMounted(load);
       <input
         v-model="newName"
         placeholder="Nome (ex.: App Delivery)"
+        maxlength="100"
         required
+        @input="onNameInput"
       />
       <input
         v-model="newKey"
         placeholder="Chave (ex.: app-delivery)"
+        maxlength="50"
         required
+        @input="onKeyInput"
       />
       <button :disabled="saving">
         {{ saving ? "Criando..." : "Criar projeto" }}

@@ -9,6 +9,9 @@ import {
   type FlagState,
   type ProjectDetail,
 } from "../api";
+import CreateFlagForm from "../components/CreateFlagForm.vue";
+import SdkKeys from "../components/SdkKeys.vue";
+
 const props = defineProps<{ projectKey: string }>();
 
 const project = ref<ProjectDetail | null>(null);
@@ -28,6 +31,7 @@ async function load() {
     ]);
     project.value = projectData;
     flags.value = flagsData;
+    document.title = `${projectData.name} · Feature Flags`;
   } catch (error) {
     project.value = null;
     loadError.value =
@@ -39,38 +43,75 @@ async function load() {
   }
 }
 
+async function reloadFlags() {
+  try {
+    flags.value = await listFlags(props.projectKey);
+  } catch {
+    actionError.value = "A flag foi criada, mas não foi possível recarregar a lista. Atualize a página.";
+  }
+}
+
 function stateFor(flag: Flag, envKey: string): FlagState | undefined {
   return flag.states.find((state) => state.environment.key === envKey);
 }
 
 function describe(state: FlagState | undefined): string {
   if (state === undefined) return "—";
-  if (!state.enabled) return "Desligada";
-  return state.rolloutPercentage === null
-    ? "Ligada"
-    : `Ligada · ${state.rolloutPercentage}%`;
+  return state.enabled ? "Ligada" : "Desligada";
 }
 
-async function toggle(flag: Flag, envKey: string) {
+type StateChanges = { enabled?: boolean; rolloutPercentage?: number | null };
+
+async function save(flag: Flag, envKey: string, changes: StateChanges) {
   const state = stateFor(flag, envKey);
   const id = `${flag.key}:${envKey}`;
   if (state === undefined || pending.value.has(id)) return;
 
-  const previous = state.enabled;
-  state.enabled = !previous;
+  const previous = {
+    enabled: state.enabled,
+    rolloutPercentage: state.rolloutPercentage,
+  };
+  Object.assign(state, changes);
   pending.value.add(id);
   actionError.value = "";
 
   try {
-    await updateFlagState(props.projectKey, flag.key, envKey, {
-      enabled: state.enabled,
-    });
+    await updateFlagState(props.projectKey, flag.key, envKey, changes);
   } catch {
-    state.enabled = previous;
+    Object.assign(state, previous);
     actionError.value = `Não foi possível alterar "${flag.name}" em ${envKey}.`;
   } finally {
     pending.value.delete(id);
   }
+}
+
+function toggle(flag: Flag, envKey: string) {
+  const state = stateFor(flag, envKey);
+  if (state === undefined) return;
+  return save(flag, envKey, { enabled: !state.enabled });
+}
+
+function changeRollout(flag: Flag, envKey: string, event: Event) {
+  const state = stateFor(flag, envKey);
+  if (state === undefined) return;
+
+  const input = event.target as HTMLInputElement;
+  const text = input.value.trim();
+
+  if (text === "") {
+    return save(flag, envKey, { rolloutPercentage: null });
+  }
+
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < 0 || value > 100) {
+    actionError.value =
+      "O percentual deve ser um número inteiro de 0 a 100 (vazio = todos).";
+    input.value =
+      state.rolloutPercentage === null ? "" : String(state.rolloutPercentage);
+    return;
+  }
+
+  return save(flag, envKey, { rolloutPercentage: value });
 }
 
 watch(() => props.projectKey, load, { immediate: true });
@@ -86,9 +127,13 @@ watch(() => props.projectKey, load, { immediate: true });
       <h2>
         {{ project.name }} <code>{{ project.key }}</code>
       </h2>
+      <CreateFlagForm :project-key="project.key" @created="reloadFlags" />
+
       <p v-if="actionError" class="error">{{ actionError }}</p>
 
-      <p v-if="flags.length === 0">Este projeto ainda não tem flags.</p>
+      <p v-if="flags.length === 0">
+        Este projeto ainda não tem flags. Crie a primeira acima.
+      </p>
       <table v-else class="flags">
         <thead>
           <tr>
@@ -103,29 +148,56 @@ watch(() => props.projectKey, load, { immediate: true });
             <td>
               <strong>{{ flag.name }}</strong>
               <code>{{ flag.key }}</code>
+              <p v-if="flag.description" class="description">
+                {{ flag.description }}
+              </p>
             </td>
             <td v-for="env in project.environments" :key="env.id">
-              <button
-                type="button"
-                class="pill"
-                :class="stateFor(flag, env.key)?.enabled ? 'on' : 'off'"
-                :disabled="
-                  stateFor(flag, env.key) === undefined ||
-                  pending.has(`${flag.key}:${env.key}`)
-                "
-                :title="
-                  stateFor(flag, env.key)?.enabled
-                    ? 'Clique para desligar'
-                    : 'Clique para ligar'
-                "
-                @click="toggle(flag, env.key)"
-              >
-                {{ describe(stateFor(flag, env.key)) }}
-              </button>
+              <div class="cell">
+                <button
+                  type="button"
+                  class="pill"
+                  :class="stateFor(flag, env.key)?.enabled ? 'on' : 'off'"
+                  :disabled="
+                    stateFor(flag, env.key) === undefined ||
+                    pending.has(`${flag.key}:${env.key}`)
+                  "
+                  :title="
+                    stateFor(flag, env.key)?.enabled
+                      ? 'Clique para desligar'
+                      : 'Clique para ligar'
+                  "
+                  @click="toggle(flag, env.key)"
+                >
+                  {{ describe(stateFor(flag, env.key)) }}
+                </button>
+
+                <label
+                  class="rollout"
+                  title="Percentual de usuários que recebem a flag (vazio = todos)"
+                >
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    placeholder="todos"
+                    :value="stateFor(flag, env.key)?.rolloutPercentage ?? ''"
+                    :disabled="
+                      stateFor(flag, env.key) === undefined ||
+                      pending.has(`${flag.key}:${env.key}`)
+                    "
+                    @change="changeRollout(flag, env.key, $event)"
+                  />
+                  %
+                </label>
+              </div>
             </td>
           </tr>
         </tbody>
       </table>
+
+      <SdkKeys :environments="project.environments" />
     </template>
   </section>
 </template>
@@ -154,6 +226,13 @@ td code {
 td code {
   display: block;
   margin-top: 2px;
+}
+
+.description {
+  margin: 6px 0 0;
+  max-width: 360px;
+  font-size: 13px;
+  color: #3d4455;
 }
 
 .error {
@@ -211,5 +290,27 @@ button.pill:hover:not(:disabled) {
 button.pill:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rollout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: #6b7385;
+}
+
+.rollout input {
+  width: 64px;
+  font: inherit;
+  padding: 4px 6px;
+  border: 1px solid #d5d9e0;
+  border-radius: 6px;
 }
 </style>
