@@ -37,7 +37,7 @@ export function registerProjectRoutes(app: FastifyInstance, prisma: Db) {
     async (request, reply) => {
       const project = await prisma.project.findUnique({
         where: { key: request.params.key },
-        include: { environments: true },
+        include: { environments: { orderBy: { key: "asc" } } },
       });
 
       if (project === null) {
