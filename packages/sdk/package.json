@@ -1,17 +1,51 @@
 {
   "name": "@ffp/sdk",
-  "version": "0.0.1",
+  "version": "0.1.0",
+  "description": "SDK JavaScript/TypeScript da Feature Flags Platform: avalia flags localmente e recebe mudanças em tempo real.",
   "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thuzada/feature-flags-platform.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
-  "main": "./src/index.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
+    "build": "tsdown --config-loader native",
+    "check:package": "pnpm build && publint && attw --pack .",
+    "pack:local": "pnpm build && pnpm pack --pack-destination ../../dist-packages",
+    "test:package": "node scripts/test-package.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@ffp/core": "workspace:*"
-  },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.6",
+    "@ffp/core": "workspace:*",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.11",
     "vitest": "^5.1.2"
   }
 }

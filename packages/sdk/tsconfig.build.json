@@ -1,0 +1,6 @@
+{
+  // Só para o build: inclui o código do @ffp/core, que vai embutido no pacote.
+  "extends": "./tsconfig.json",
+  "include": ["src", "../core/src"],
+  "exclude": ["**/*.test.ts"]
+}
